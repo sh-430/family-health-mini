@@ -12,9 +12,20 @@
 
 ## 导入和编译
 
+先安装微信开发者工具。运行小程序无需安装 npm 依赖，只有运行自动化测试时才需要 Node.js。
+
+在 GitHub 点击「Code → Download ZIP」并解压，或执行以下命令获取源码。
+
+```bash
+git clone https://github.com/sh-430/family-health-mini.git
+```
+
 1. 用微信开发者工具导入包含 `project.config.json` 的项目根目录。配置已将 `mini/` 指定为小程序代码目录。
 2. 仓库中的 `touristappid` 是占位值。导入时请使用自己的小程序 AppID，提交代码前请将 AppID 改回占位值。后端服务选「不使用云服务」。
 3. 点击「编译」或在 Windows 按 `Ctrl + B`。模拟器和手机各自保存数据，不会自动同步。
+4. 看到「家人健康簿」欢迎页后即可创建家庭。真机验证时，点击「预览」，使用有项目权限的微信扫码。
+
+仓库不含开发者工具私有配置 `project.private.config.json`。请勿提交个人药品清单、就诊图片、导出表格、备份文件或真实 AppID。
 
 ## 第一次使用
 
