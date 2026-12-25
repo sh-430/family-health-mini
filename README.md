@@ -124,3 +124,7 @@ foreach ($test in Get-ChildItem -File -Filter '*test.js') {
 本机记录使用 journal-local-v1，恢复副本使用 journal-before-restore-v1。备份格式 v1 采用 scrypt（N=16384，r=8，p=2）和 XChaCha20-Poly1305，盐与随机数来自 wx.getRandomValues。mini/vendor/noble.js 使用 esbuild 0.21.5 浏览器模式构建，导出 @noble/hashes 1.8.0 的 scryptAsync 与 @noble/ciphers 1.3.0 的 xchacha20poly1305，许可证随附。
 
 支持 WXWebAssembly 时优先使用 hash-wasm 4.12.0 的 scrypt 实现。vendor/hash-scrypt.js 基于 dist/scrypt.umd.min.js，仅适配模块加载与全局环境，内嵌模块分离为 vendor/scrypt.wasm 和 vendor/sha256.wasm。两个文件需随小程序打包。首次使用会校验固定测试向量，加载或校验失败时回退到原有 JavaScript 实现。运行 node backup-speed-test.js 检查兼容性。
+
+## 开源许可证
+
+本项目采用 [MIT 许可证](LICENSE)。第三方依赖沿用各自的许可证，详见 [Noble 许可证](mini/vendor/LICENSE.txt) 和 [hash-wasm 许可证](mini/vendor/LICENSE-hash-wasm.txt)。
