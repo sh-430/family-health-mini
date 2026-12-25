@@ -1,0 +1,73 @@
+<view class="card pad medicine">
+  <picker disabled="{{!!draft.id}}" range="{{f.people}}" range-key="name" value="{{memberIndex}}" data-key="member" bindchange="medInput">
+    <view class="line medrow"><text>用药成员</text><text class="link">{{memberName}} {{draft.id?'':'⌄'}}</text></view>
+  </picker>
+  <block wx:if="{{restocking}}">
+    <view class="medrow"><view class="strong">{{draft.name}} {{draft.spec}}</view><view>{{usage}}</view></view>
+  </block>
+  <block wx:else>
+    <picker wx:if="{{!draft.id&&catalogLabels.length}}" range="{{catalogLabels}}" bindchange="chooseCatalog">
+      <view class="line notice">从药品库选择 <text>共 {{catalogLabels.length}} 种 ⌄</text></view>
+    </picker>
+    <image wx:if="{{selectedPhoto}}" class="product" mode="aspectFit" src="{{selectedPhoto}}" bindtap="showPhoto" data-source="selectedPhoto"/>
+    <view wx:if="{{packageHint}}" class="muted">{{packageHint}} · 请核对实际数量</view>
+    <view class="medrow">
+      <view class="line"><text>药品名</text><input class="medname" value="{{draft.name}}" placeholder="输入药名或搜索在用药品" maxlength="100" data-key="name" bindinput="medInput"/></view>
+      <block wx:if="{{matches.length}}">
+        <view class="muted reuse">再次购药 · 点选后只需确认新购数量</view>
+        <scroll-view scroll-x class="reuse-list">
+          <view wx:for="{{matches}}" wx:key="id" class="medtile" data-id="{{item.id}}" bindtap="restock">
+            <view>{{item.brand}} {{item.name}} {{item.spec}}</view>
+            <view class="muted">{{item.usage}}</view>
+          </view>
+        </scroll-view>
+      </block>
+    </view>
+    <view class="medrow line">品牌<input class="medname" value="{{draft.brand}}" maxlength="50" placeholder="品牌 / 商品名（选填）" data-key="brand" bindinput="medInput"/></view>
+    <view class="medrow line">
+      <text>药品单位</text>
+      <view class="choices">
+        <text wx:for="{{['片','粒','瓶','袋','支','毫升']}}" wx:key="*this" class="{{draft.unit===item?'chosen':''}}" data-key="unit" data-value="{{item}}" bindtap="medInput">{{item}}</text>
+        <input value="{{draft.unit}}" placeholder="其他" maxlength="10" data-key="unit" bindinput="medInput"/>
+      </view>
+    </view>
+    <view class="muted" wx:if="{{draft.usageText&&draft.usageText!=='无'}}">清单原文 · {{draft.usageText}}</view>
+    <template is="usageNumbers" data="{{ranges:ranges,menu:usageMenu,fields:draft,unit:draft.unit,row:0}}"/>
+    <view wx:if="{{draft.period==='interval'}}" class="muted">从 {{draft.phase||draft.start}} 起算。</view>
+    <view wx:if="{{usageHint}}" class="muted">{{usageHint}}</view>
+  </block>
+</view>
+<view class="card pad medicine">
+  <view class="medrow">
+    <view class="line"><text>{{boxes?'每盒数量':restocking?'购买总量':'起始库存'}}（{{draft.unit}}）</text><text class="link" bindtap="medBoxes">{{boxes?'直接填总量':'按盒计算'}} ⇄</text></view>
+    <view wx:if="{{packQty&&!boxes}}" class="link medrow" data-key="qty" data-value="{{packQty}}" bindtap="medInput">按一份包装填入 {{packQty}}{{draft.unit}} · 请核实余量</view>
+    <view class="choices amounts">
+      <text wx:for="{{['7','10','14','20','28','30','60']}}" wx:key="*this" class="{{(boxes?size:draft.qty)==item?'chosen':''}}" data-key="{{boxes?'size':'qty'}}" data-value="{{item}}" bindtap="medInput">{{item}}</text>
+      <input type="digit" value="{{boxes?size:draft.qty}}" placeholder="自填" data-key="{{boxes?'size':'qty'}}" bindinput="medInput"/>
+    </view>
+    <view class="line reuse" wx:if="{{boxes}}">
+      <text>盒数</text>
+      <view class="choices">
+        <text wx:for="{{['1','2','3','4']}}" wx:key="*this" class="{{count==item?'chosen':''}}" data-key="count" data-value="{{item}}" bindtap="medInput">{{item}}</text>
+        <input type="number" value="{{count}}" placeholder="自填" data-key="count" bindinput="medInput"/>
+      </view>
+      <text>共 {{draft.qty||'—'}}{{draft.unit}}</text>
+    </view>
+  </view>
+  <block wx:if="{{!restocking}}">
+    <view class="line medrow" bindtap="medMore"><text>规格、日期与备注</text><text class="link">{{draft.start===today?'今天':draft.start}}起 · 提前 {{draft.limit}} 天 {{expanded?'⌃':'⌄'}}</text></view>
+    <block wx:if="{{expanded}}">
+      <view class="field"><view class="line">规格 / 剂量（选填）</view><input value="{{draft.spec}}" maxlength="100" placeholder="按药盒填写" bindinput="medInput" data-key="spec"/></view>
+      <picker mode="date" value="{{draft.start}}" end="{{today}}" bindchange="medInput" data-key="start"><view class="line medrow">开始日期 <text>{{draft.start}} ⌄</text></view></picker>
+      <view class="medrow line">提前开药天数 <input class="medname" type="number" value="{{draft.limit}}" data-key="limit" bindinput="medInput"/></view>
+      <view class="field"><textarea auto-height maxlength="500" value="{{draft.note}}" placeholder="备注（选填）" data-key="note" bindinput="medInput"/></view>
+    </block>
+  </block>
+</view>
+<view class="notice" wx:if="{{preview}}">{{preview}}</view>
+<view class="card pad" wx:if="{{dates}}">
+  <view class="muted">{{dates.usage}}</view>
+  <view class="line medrow">预计库存不足 <text>{{dates.shortage}}</text></view>
+  <view class="line strong">{{draft.stopped?'已停用，暂停提醒':'预计开药提醒'}} <text wx:if="{{!draft.stopped}}">{{dates.due}}</text></view>
+</view>
+<view class="muted">{{restocking?'请核对原用法。库存从今天起按新购总量重置，不累加旧库存，当前提醒将结束。':draft.id?'修改周期、用量、单位、频次、日期或购买数量会重置库存校正值。':'请按实际处方确认周期、用量和频次。库存按自然日估算。'}}</view>

@@ -1,0 +1,53 @@
+<import src="../../usage.wxml"/>
+<view class="page">
+  <block wx:if="{{!rows.length}}">
+    <view class="headline">导入药品清单</view>
+    <view class="notice">导入后可在新增药品时点选。清单仅在本机处理，不会自动添加库存或设置用法。</view>
+    <view class="section">手动粘贴清单</view>
+    <view class="card pad">
+      <view class="muted">打开 TXT，全选并复制，在下方长按粘贴。图文清单请连同图片编码一起复制。</view>
+      <textarea value="{{text}}" bindinput="input" maxlength="450000" placeholder="品牌|药品名|规格|单位|包装|用法用量|备注"/>
+      <view wx:if="{{text.length}}" class="muted">已输入 {{text.length}} 个字符</view>
+    </view>
+    <button bindtap="preview" disabled="{{!text.length}}">预览并核对</button>
+    <view class="section">其他导入方式</view>
+    <button class="soft" bindtap="file">从微信聊天选择 TXT 清单</button>
+    <button class="soft" bindtap="clipboard">读取剪贴板并预览</button>
+    <view class="section">本机药品库 · {{saved.length}} 种</view>
+    <view class="card pad" wx:for="{{saved}}" wx:key="index">
+      <view class="line"><image class="thumb" mode="aspectFit" src="{{item.photo||'/icons/meds.svg'}}" data-i="{{index}}" data-list="saved" bindtap="zoom"/><text class="strong grow">{{item.brand}} {{item.name}}</text><text class="link" data-i="{{index}}" bindtap="edit">编辑</text><text class="link" data-i="{{index}}" bindtap="remove">移除</text></view>
+      <view>{{item.spec||'无'}} · {{item.pack||item.unit}}</view><view class="muted">用法用量 · {{savedUsage[index]}}</view>
+      <view class="muted">{{item.note}}</view>
+    </view>
+  </block>
+  <block wx:else>
+    <view class="line section">{{editing>=0?"编辑药品":"核对清单 · "+rows.length+" 条"}}<text class="link" bindtap="cancel">返回修改</text></view>
+    <view wx:if="{{editing<0}}" class="link info" bindtap="selectAll">全选 / 取消全选</view>
+    <view wx:if="{{editing<0}}" class="notice">请对照药盒修改后勾选，未勾选的项目不导入。品牌、药名和规格相同只保留一条。包装数量不等于实际库存。</view>
+    <view wx:for="{{rows}}" wx:key="index" class="card pad {{item.selected?'verified':''}}">
+      <view class="line info">
+        <image class="thumb" mode="aspectFit" src="{{item.photo||'/icons/meds.svg'}}" data-list="rows" data-i="{{index}}" bindtap="zoom"/>
+        <text class="link" bindtap="photo" data-i="{{index}}">{{item.photo?'更换照片':'添加药盒照片'}}</text>
+        <text wx:if="{{item.photo}}" class="link" bindtap="clearPhoto" data-i="{{index}}">删除照片</text>
+      </view>
+      <view class="muted">品牌 / 商品名</view>
+      <input value="{{item.brand}}" maxlength="50" data-key="brand" data-i="{{index}}" bindinput="revise"/>
+      <view class="muted">第 {{index+1}} 项 · 药品名</view>
+      <input value="{{item.name}}" maxlength="100" data-key="name" data-i="{{index}}" bindinput="revise"/>
+      <view class="line">
+        <view class="grow"><view class="muted">规格</view><input value="{{item.spec}}" maxlength="100" placeholder="待核对，可留空" data-key="spec" data-i="{{index}}" bindinput="revise"/></view>
+        <view class="unit"><view class="muted">单位</view><input value="{{item.unit}}" maxlength="10" data-key="unit" data-i="{{index}}" bindinput="revise"/></view>
+      </view>
+      <view class="muted">包装数量</view>
+      <input value="{{item.pack}}" maxlength="80" data-key="pack" data-i="{{index}}" bindinput="revise"/>
+      <view class="muted" wx:if="{{item.usageText&&item.usageText!=='无'}}">清单原文 · {{item.usageText}}</view>
+      <template is="usageNumbers" data="{{ranges:ranges,menu:hints[index].menu,fields:hints[index].fields,unit:item.unit,row:index}}"/>
+      <view class="muted info" wx:if="{{!item.usagePlan&&item.usageText&&item.usageText!=='无'}}">{{hints[index].hint}}</view>
+      <view class="muted">备注</view>
+      <textarea auto-height value="{{item.note}}" data-i="{{index}}" data-key="note" maxlength="200" bindinput="revise"/>
+      <view wx:if="{{editing<0}}" class="review" data-i="{{index}}" bindtap="toggle">{{item.selected?'✓ 已核对，点击取消':'○ 核对无误，选中导入'}}</view>
+    </view>
+    <view class="bottom"><button wx:if="{{editing>=0}}" bindtap="confirm">保存药品信息</button><button wx:else disabled="{{!count}}" bindtap="confirm">确认导入 {{count}} 种 · 跳过 {{skipped}} 条重复项</button></view>
+  </block>
+  <view wx:if="{{zoomPhoto}}" class="zoom" bindtap="dismiss"><image mode="aspectFit" src="{{zoomPhoto}}"/></view>
+</view>

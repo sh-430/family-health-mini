@@ -1,0 +1,26 @@
+<template name="usageNumbers">
+  <view class="usage-block">
+    <picker range="{{ranges.period}}" value="{{menu.period}}" data-key="period" data-i="{{row}}" bindchange="chooseUsage">
+      <view class="line"><text>服用周期</text><text class="link">{{ranges.period[menu.period]}} ⌄</text></view>
+    </picker>
+    <picker wx:if="{{fields.period==='interval'}}" range="{{ranges.interval}}" value="{{menu.interval}}" data-key="interval" data-i="{{row}}" bindchange="chooseUsage">
+      <view class="line usage-gap"><text>间隔</text><text class="link">每 {{fields.interval}} 天 ⌄</text></view>
+    </picker>
+    <view wx:if="{{menu.days.length}}" class="usage-days">
+      <text wx:for="{{menu.days}}" wx:key="n" class="{{item.selected?'active':''}}" data-key="day" data-n="{{item.n}}" data-i="{{row}}" bindtap="chooseUsage">{{item.label}}</text>
+    </view>
+    <view wx:if="{{fields.period!=='asNeeded'}}" class="usage-numbers">
+      <text>{{fields.period==='daily'||fields.period==='unset'?'每天':'服用日'}}</text>
+      <picker range="{{ranges.freq}}" value="{{menu.freq}}" data-i="{{row}}" data-key="freq" bindchange="chooseUsage">
+        <view class="usage-number">{{fields.freq||'选'}} ⌄</view>
+      </picker>
+      <text>次，每次</text>
+      <picker range="{{ranges.dose}}" value="{{menu.dose}}" data-i="{{row}}" data-key="dose" bindchange="chooseUsage">
+        <view class="usage-number">{{fields.dose||'选'}} ⌄</view>
+      </picker>
+      <text>{{unit||'请填单位'}}</text>
+    </view>
+    <view wx:if="{{fields.period==='unset'}}" class="muted usage-gap">选数字后按每天计算，留空不自动提醒。</view>
+    <view wx:if="{{fields.period==='asNeeded'}}" class="muted usage-gap">按需服用，不自动扣减库存或提醒。</view>
+  </view>
+</template>

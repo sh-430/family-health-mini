@@ -1,0 +1,15 @@
+{
+  "pages": [
+    "pages/home/index",
+    "pages/backup/index",
+    "pages/catalog/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "家人健康簿",
+    "navigationBarBackgroundColor": "#f4f7f6",
+    "backgroundColor": "#f4f7f6",
+    "enablePullDownRefresh": true
+  },
+  "style": "v2",
+  "__usePrivacyCheck__": true
+}

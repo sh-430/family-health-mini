@@ -1,0 +1,171 @@
+<import src="../../usage.wxml"/>
+<template name="row">
+  <view class="row card" data-id="{{x.id}}" data-kind="{{x.kind}}" bindtap="open">
+    <image wx:if="{{x.photoIndex}}" class="icon" src="{{library[x.photoIndex-1].photo}}" mode="aspectFit"/><view wx:else class="icon {{x.tone}}"><image src="/icons/{{x.kind}}.svg"/></view>
+    <view class="grow">
+      <view class="strong">{{x.title}}</view>
+      <view class="muted" wx:if="{{x.kind==='people'}}">{{x.relation}} · {{x.sex}} · {{x.own?'我管理':'只读'}}</view>
+      <view class="muted" wx:elif="{{x.kind==='meds'}}">{{x.person}} · {{x.state}} {{x.manualStock?'':'· 提前 '+x.limit+' 天'}}</view>
+      <view class="muted" wx:elif="{{x.kind==='alerts'}}">{{x.person}} · {{x.status}} · {{x.date}}</view>
+      <view class="muted" wx:else>{{x.person}} · {{x.date}} {{x.status||''}}</view>
+      <block wx:if="{{x.kind==='visits'}}">
+        <view class="summary">{{x.result}}</view>
+          <view class="visit-state">
+            <block wx:if="{{x.own}}">
+              <view class="visit-flag {{x.printStatus==='已打印'?'done':''}}" catchtap="toggleVisitFlag" data-id="{{x.id}}" data-key="printStatus">{{x.printStatus==='已打印'?'✓':'○'}} {{x.printStatus}}</view>
+              <view class="visit-flag {{x.reimbursement==='已报销'?'done':''}}" catchtap="toggleVisitFlag" data-id="{{x.id}}" data-key="reimbursement">{{x.reimbursement==='已报销'?'✓':'○'}} {{x.reimbursement}}</view>
+            </block>
+            <text wx:else class="muted">{{x.printStatus}} · {{x.reimbursement}}</text>
+            <text wx:if="{{x.sheetIds.length}}" class="muted">药品单 ×{{x.sheetIds.length}}</text>
+          </view>
+        <text class="tag" wx:for="{{x.tags}}" wx:key="*this">{{item}}</text>
+      </block>
+    </view>
+    <text wx:if="{{x.kind==='meds'||x.kind==='alerts'}}" class="badge {{x.tone}}">{{x.manualStock?'余 '+x.left+x.unit:'余 '+x.days+' 天'}}</text>
+    <text wx:if="{{x.overdue}}" class="badge red">已逾期</text>
+    <text class="arrow">›</text>
+  </view>
+</template>
+<view class="page">
+  <view wx:if="{{!f}}" class="welcome">
+    <image class="art" src="/icons/garden.svg" mode="aspectFit"/>
+    <view class="headline">家人健康簿</view>
+    <view class="sub">记下每次就诊，提前安排开药和复查。</view>
+    <view class="notice">记录只保存在这台设备上，换机前请先备份。</view>
+    <input placeholder="家庭名称（默认：我的家）" bindinput="input" data-key="familyName" maxlength="30"/>
+    <view class="agreement"><checkbox-group bindchange="agree"><label><checkbox checked="{{agreed}}" color="#087663"/>我已阅读并同意</label></checkbox-group><text bindtap="privacy">《隐私说明》</text></view>
+    <button bindtap="create" loading="{{busy}}">创建本地家庭</button>
+    <button class="soft" bindtap="backup">从备份恢复</button>
+  </view>
+  <block wx:else>
+    <view wx:if="{{mode!=='list'||k==='alerts'||k==='people'}}" class="back" bindtap="back">‹　返回</view>
+    <block wx:if="{{mode==='form'}}">
+      <view class="headline">{{restocking?'再次购药':(draft.id?'编辑':'新增')+labels[kind]}}</view>
+      <block wx:if="{{kind==='meds'}}"><include src="./medicine.wxml"/></block>
+      <view wx:else class="card pad">
+        <view wx:for="{{form}}" wx:key="key" class="field">
+          <view class="line"><text>{{item.label}}</text></view>
+          <picker wx:if="{{item.type==='select'}}" disabled="{{item.locked}}" range="{{item.options}}" range-key="name" value="{{item.index}}" data-i="{{index}}" bindchange="change"><view>{{item.display||(item.options.length?'请选择':'该成员暂无在用药品')}} {{item.locked?'':'⌄'}}</view></picker>
+          <picker wx:elif="{{item.type==='date'}}" mode="date" value="{{draft[item.key]||today}}" data-i="{{index}}" bindchange="change"><view>{{draft[item.key]||'请选择日期'}}　⌄</view></picker>
+          <textarea wx:elif="{{item.type==='area'}}" maxlength="500" auto-height value="{{draft[item.key]}}" placeholder="补充说明" data-i="{{index}}" bindinput="change"/>
+          <input wx:else type="{{item.type}}" maxlength="300" value="{{draft[item.key]}}" placeholder="请输入" data-i="{{index}}" bindinput="change"/>
+        </view>
+        <view wx:if="{{kind==='visits'}}" class="sheet">
+          <view class="strong">药品单（选填） · {{sheetImages.length}} / 3</view>
+          <view class="sheet-grid">
+            <view wx:for="{{sheetImages}}" wx:key="index">
+              <image wx:if="{{item.src}}" src="{{item.src}}" mode="aspectFit" bindtap="zoomSheet" data-i="{{index}}"/>
+              <view wx:else class="muted">图片无法读取</view>
+              <view class="line"><text class="link" data-i="{{index}}" bindtap="chooseSheet">更换</text><text class="link" data-i="{{index}}" bindtap="removeSheet">移除</text></view>
+            </view>
+          </view>
+          <button wx:if="{{sheetImages.length<3}}" class="soft" loading="{{sheetBusy}}" disabled="{{sheetBusy||busy}}" bindtap="chooseSheet">＋ 添加药品单</button>
+          <view class="muted">点图放大，保存压缩副本，请保留原件。</view>
+        </view>
+      </view>
+      <button bindtap="save" disabled="{{sheetBusy}}" loading="{{busy}}">{{restocking?'确认重置库存':'确认保存'}}</button>
+    </block>
+    <block wx:elif="{{mode==='detail'}}">
+      <view class="headline">{{detail.title}}</view>
+      <image wx:if="{{detailPhoto}}" class="product" mode="aspectFit" src="{{detailPhoto}}" bindtap="showPhoto" data-source="detailPhoto"/>
+      <view wx:if="{{detail.kind==='meds'||detail.kind==='alerts'}}" class="hero small">
+        <view class="headline">{{detail.manualStock?'手动管理':'预计剩余 '+detail.days+' 天'}}</view>
+        <view>余 {{detail.left}}{{detail.unit}} · {{detail.usage}} · {{detail.state}}</view>
+        <view wx:if="{{detail.anchor}}">上次校正 {{detail.anchor}}</view>
+        <view wx:if="{{detail.kind==='alerts'}}">{{detail.status}}</view>
+      </view>
+      <view class="card pad"><view class="line info" wx:for="{{info}}" wx:key="label"><text>{{item.label}}</text><text>{{item.value}}</text></view></view>
+      <view class="card pad sheet" wx:if="{{detail.kind==='visits'&&sheetImages.length}}">
+        <view class="line"><text class="strong">药品单 · {{sheetImages.length}} 张</text><text class="muted">点击放大</text></view>
+        <view class="sheet-grid">
+          <view wx:for="{{sheetImages}}" wx:key="index">
+            <image wx:if="{{item.src}}" src="{{item.src}}" mode="aspectFit" bindtap="zoomSheet" data-i="{{index}}"/>
+            <view wx:else class="muted">图片无法读取</view>
+          </view>
+        </view>
+      </view>
+      <block wx:if="{{detail.own}}">
+        <block wx:if="{{detail.kind==='alerts'}}">
+          <block wx:if="{{detail.active}}">
+            <button bindtap="act" data-op="refill">已开药</button>
+            <view class="buttons"><button class="soft" bindtap="act" data-op="snooze">推迟</button><button class="soft" bindtap="act" data-op="close">关闭提醒</button></view>
+          </block>
+        </block>
+        <block wx:else>
+          <button wx:if="{{detail.kind==='meds'&&!detail.stopped}}" data-id="{{detail.id}}" bindtap="restock">再次购药</button>
+          <view wx:if="{{detail.kind==='meds'}}" class="buttons"><button bindtap="act" data-op="adjust">校正库存</button><button class="soft" bindtap="act" data-op="toggle">{{detail.stopped?'恢复使用':'停用'}}</button></view>
+          <view wx:if="{{detail.kind==='checks'&&detail.status==='待检查'}}" class="buttons"><button bindtap="act" data-op="save" data-status="已完成">标记完成</button><button class="soft" bindtap="act" data-op="save" data-status="已取消">取消检查</button></view>
+          <view class="buttons"><button class="soft" bindtap="edit" data-edit="1">编辑</button><button class="danger" bindtap="act" data-op="remove">删除</button></view>
+        </block>
+      </block>
+      <view wx:if="{{user.calendar&&(detail.active||detail.status==='待检查')}}" class="card pad">
+        <view class="line">
+          <picker mode="date" value="{{calendarDate}}" start="{{today}}" data-key="calendarDate" bindchange="input"><view class="link medrow">{{calendarDate}} ⌄</view></picker>
+          <picker mode="time" value="{{calendarTime}}" data-key="calendarTime" bindchange="input"><view class="link medrow">{{calendarTime}} ⌄</view></picker>
+        </view>
+        <view class="muted">北京时间 · 仅调整日历时间，不修改原记录</view>
+        <button class="soft" bindtap="calendar">添加到手机日历</button>
+      </view>
+    </block>
+    <block wx:else>
+      <block wx:if="{{k==='home'}}">
+        <view class="line"><view class="headline">{{f.name}}</view><text class="link" bindtap="nav" data-k="people">{{f.people.length}} 位成员 ›</text></view>
+        <view class="hero">
+          <image src="/icons/garden.svg" mode="aspectFit"/>
+          <view class="day">{{dateText}}</view>
+          <view class="big">近期有 {{alerts.length+checks.length}} 项待办</view>
+          <view class="counts"><text bindtap="nav" data-k="alerts">开药 {{alerts.length}}</text><text bindtap="nav" data-k="checks">检查 {{checks.length}}</text></view>
+        </view>
+        <view wx:if="{{backupDue}}" class="line notice" bindtap="backup">该备份本机记录了 <text>去备份 ›</text></view>
+        <view wx:if="{{!f.people.length}}" class="line notice" bindtap="edit" data-kind="people">先为自己或家人建立档案 <text>添加成员 ›</text></view>
+        <view class="quick card"><view wx:for="{{['meds','visits','checks','people']}}" wx:key="*this" bindtap="edit" data-kind="{{item}}"><image src="/icons/{{item}}.svg"/><view>加{{labels[item]}}</view></view></view>
+        <view class="line section"><text>开药提醒</text><text class="link" bindtap="nav" data-k="alerts">全部提醒 ›</text></view>
+        <template wx:for="{{alerts}}" wx:key="id" is="row" data="{{x:item,library:f.catalog}}"/>
+        <view wx:if="{{!alerts.length}}" class="empty card">暂无到期的开药提醒</view>
+        <view class="line section"><text>近期待检查</text><text class="link" bindtap="nav" data-k="checks">全部检查 ›</text></view>
+        <template wx:for="{{checks}}" wx:key="id" is="row" data="{{x:item,library:f.catalog}}"/>
+        <view wx:if="{{!checks.length}}" class="empty card">未来 7 天暂无检查安排</view>
+      </block>
+      <block wx:elif="{{k==='mine'}}">
+        <view class="headline">{{f.name}}</view>
+        <view class="card pad">
+          <view class="line info" bindtap="nav" data-k="people">成员管理 <text>{{f.people.length}} 位 ›</text></view>
+        </view>
+        <view class="section">本机数据</view>
+        <view class="card pad">
+          <view class="line info" bindtap="backup">备份与恢复 <text>{{backupDue?'建议备份':'加密文件'}} ›</text></view>
+          <view class="muted info">只保存在本机。清理数据或换机前请先备份。</view>
+        </view>
+        <view class="section">提醒设置</view>
+        <view class="card pad">
+          <view class="line info" bindtap="settings" data-key="limit">新增药品默认提前 <text>{{user.limit}} 天 ›</text></view>
+          <view class="line info" bindtap="settings" data-key="calendar">手机日历入口 <text>{{user.calendar?'已开启':'已关闭'}} ›</text></view>
+          <view class="line info" bindtap="privacy">隐私说明 <text>›</text></view>
+        </view>
+      </block>
+      <block wx:else>
+        <view class="line"><view class="headline">{{titles[k]}}</view><view class="add" bindtap="edit">＋ 新增{{labels[k]}}</view></view>
+        <view class="line notice" wx:if="{{k==='meds'}}" bindtap="nav" data-k="alerts">开药提醒 · {{alerts.length}} 项到期 <text>查看或新增 ›</text></view>
+        <view class="line card pad" wx:if="{{k==='meds'}}" bindtap="catalog">
+          <view class="info">本机药品库 · {{f.catalog ? f.catalog.length : 0}} 种</view><text class="link">导入药品清单 ›</text>
+        </view>
+        <view class="filters" wx:if="{{k!=='people'}}">
+          <input wx:if="{{k!=='alerts'}}" placeholder="{{k==='visits'?'搜索病症关键词':k==='meds'?'搜索品牌或药品名':'搜索病症或项目'}}" value="{{query}}" bindinput="search"/>
+          <picker range="{{names}}" bindchange="filter"><view>{{filter?names[memberIndex]:'全部成员'}} ⌄</view></picker>
+        </view>
+        <scroll-view scroll-x wx:if="{{statuses.length}}" class="chips"><text wx:for="{{statuses}}" wx:key="*this" class="{{status===item?'selected':''}}" data-value="{{item}}" bindtap="status">{{item}}</text></scroll-view>
+        <view wx:if="{{k==='visits'}}" class="section line"><text>复查时间线 · {{rows.length}} 次</text><text wx:if="{{rows.length}}" class="link" bindtap="exportVisits">导出 Excel ›</text></view>
+        <view class="{{k==='visits'?'timeline':''}}">
+          <view wx:for="{{rows}}" wx:key="id" class="point"><template is="row" data="{{x:item,library:f.catalog}}"/></view>
+        </view>
+        <view wx:if="{{!rows.length}}" class="card empty">暂无符合条件的记录</view>
+      </block>
+      <view class="tabs"><view wx:for="{{tabs}}" wx:key="*this" class="{{k===item?'current':''}}" data-k="{{item}}" bindtap="nav"><image src="/icons/{{item}}.svg"/><view>{{tabNames[index]}}</view></view></view>
+    </block>
+  </block>
+  <view class="zoom" wx:if="{{sheetZoom}}">
+    <movable-area class="sheet-view"><movable-view direction="all" scale scale-min="1" scale-max="6" class="sheet-view"><image mode="aspectFit" src="{{sheetImages[sheetIndex].src}}"/></movable-view></movable-area>
+    <view class="sheet-close" bindtap="zoomSheet">双指缩放　·　关闭 ×</view>
+  </view>
+  <view wx:if="{{zoomPhoto}}" class="zoom" bindtap="dismissPhoto"><image mode="aspectFit" src="{{zoomPhoto}}"/></view>
+</view>
